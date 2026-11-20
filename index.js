@@ -1,3 +1,5 @@
-import student from "./practice.js"; 
+import server from './server.js';
 
-console.log(student[1].department); 
+server.listen(3000, () => {
+  console.log('Server is running at http://localhost:3000');
+});
