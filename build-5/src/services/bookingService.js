@@ -53,15 +53,6 @@ export function createBookingService(repository, paymentGateway) {
       if (!Number.isSafeInteger(amountCents)) {
         throw new DomainError('VALIDATION', 'Booking total must be a safe whole number of cents');
       }
-      const seatsLeft = tier.capacity - tier.sold;
-      if (seatsLeft < quantity) {
-        const message = seatsLeft === 0
-          ? `${tier.name} is sold out`
-          : `Only ${seatsLeft} ticket(s) left in ${tier.name}`;
-        throw new DomainError('SOLD_OUT', message, { seatsLeft });
-      }
-
-      const updatedTier = { ...tier, sold: tier.sold + quantity };
       const booking = {
         id: newId(),
         reference: newReference(),
@@ -72,7 +63,7 @@ export function createBookingService(repository, paymentGateway) {
         status: 'pending',
         createdAt: new Date().toISOString(),
       };
-      await repository.updateTier(updatedTier);
+      await repository.reserveTierSeats(tier.id, quantity);
       return repository.createBooking(booking);
     },
 
@@ -102,7 +93,7 @@ export function createBookingService(repository, paymentGateway) {
 
       const tier = await repository.getTier(booking.tierId);
       if (!tier) throw new DomainError('NOT_FOUND', 'Ticket tier not found');
-      await repository.updateTier({ ...tier, sold: tier.sold - booking.quantity });
+      await repository.releaseTierSeats(tier.id, booking.quantity);
       return repository.updateBooking({ ...booking, status: 'cancelled' });
     },
   };

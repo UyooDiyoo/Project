@@ -1,4 +1,5 @@
 import { openDatabase } from '../db/connection.js';
+import { DomainError } from '../domain/errors.js';
 
 function eventFromRow(row) {
   if (!row) return undefined;
@@ -118,6 +119,40 @@ export class SQLiteRepository {
       WHERE id = ?
     `).run(tier.name, tier.priceCents, tier.capacity, tier.sold, tier.id);
     return tier;
+  }
+
+  async reserveTierSeats(tierId, quantity) {
+    const result = this.database.prepare(`
+      UPDATE ticket_tiers
+      SET sold = sold + ?
+      WHERE id = ? AND sold + ? <= capacity
+    `).run(quantity, tierId, quantity);
+
+    if (result.changes !== 1) {
+      const tier = this.getTier(tierId);
+      const seatsLeft = tier ? tier.capacity - tier.sold : 0;
+      throw new DomainError(
+        'SOLD_OUT',
+        tier && seatsLeft > 0
+          ? `Only ${seatsLeft} ticket(s) left in ${tier.name}`
+          : 'Ticket tier is sold out',
+        { seatsLeft },
+      );
+    }
+    return this.getTier(tierId);
+  }
+
+  async releaseTierSeats(tierId, quantity) {
+    const result = this.database.prepare(`
+      UPDATE ticket_tiers
+      SET sold = sold - ?
+      WHERE id = ? AND sold >= ?
+    `).run(quantity, tierId, quantity);
+
+    if (result.changes !== 1) {
+      throw new DomainError('INVALID_STATE', 'The ticket tier cannot release that many seats');
+    }
+    return this.getTier(tierId);
   }
 
   async createBooking(booking) {

@@ -35,3 +35,8 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Move the repositories and server to SQLite, add schema and seed scripts, and reproduce 50 concurrent last-seat bookings before fixing the oversell.
 - **What came back:** A persistent SQLite schema/repository, seed script, and oversell reproduction script.
 - **What was wrong (or "nothing"):** I initially framed the result as an oversell fix, but the prompt explicitly asked for reproduction before fixing; the implementation leaves the race unfixed so the demo can expose it. No rule was left uncertain.
+
+### Prompt 2: Fix concurrent overselling
+- **What I asked:** Fix overselling in the database and add a concurrent 50-request regression test.
+- **What came back:** An atomic conditional SQLite `UPDATE`, matching memory reservation behavior, and a one-seat oversell test.
+- **What was wrong (or "nothing"):** No rule was left uncertain.

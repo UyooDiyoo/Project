@@ -1,3 +1,5 @@
+import { DomainError } from '../domain/errors.js';
+
 export class MemoryRepository {
   #events = new Map();
   #tiers = new Map();
@@ -38,6 +40,32 @@ export class MemoryRepository {
   async updateTier(tier) {
     this.#tiers.set(tier.id, tier);
     return tier;
+  }
+
+  async reserveTierSeats(tierId, quantity) {
+    const tier = this.#tiers.get(tierId);
+    if (!tier) throw new Error('Ticket tier not found');
+    if (tier.sold + quantity > tier.capacity) {
+      const seatsLeft = tier.capacity - tier.sold;
+      throw new DomainError(
+        'SOLD_OUT',
+        seatsLeft === 0
+          ? `${tier.name} is sold out`
+          : `Only ${seatsLeft} ticket(s) left in ${tier.name}`,
+        { seatsLeft },
+      );
+    }
+    const updatedTier = { ...tier, sold: tier.sold + quantity };
+    this.#tiers.set(tierId, updatedTier);
+    return updatedTier;
+  }
+
+  async releaseTierSeats(tierId, quantity) {
+    const tier = this.#tiers.get(tierId);
+    if (!tier) throw new Error('Ticket tier not found');
+    const updatedTier = { ...tier, sold: Math.max(0, tier.sold - quantity) };
+    this.#tiers.set(tierId, updatedTier);
+    return updatedTier;
   }
 
   async createBooking(booking) {

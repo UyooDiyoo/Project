@@ -75,6 +75,12 @@ not in JavaScript.
 List every file you changed and anything you were unsure about.
 ```
 
+### Observed oversell results
+
+- **Before the fix:** 50 bookings succeeded for the single remaining seat. The stale read-then-write updates left `sold` recorded as 1, demonstrating that the booking count and inventory count could disagree.
+- **After the fix:** 1 booking succeeded, 49 failed with `SOLD_OUT`, and 1 of 1 seats was sold.
+- `node --test test/oversell.test.js` passes with 50 simultaneous booking attempts.
+
 ## Definition of done
 
 The Definition of done in [user-stories.md](user-stories.md) applies to every story in this build.
