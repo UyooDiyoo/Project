@@ -1,0 +1,49 @@
+# AI log
+
+Every time you give an AI tool a significant prompt, add an entry. Three lines each.
+"Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
+
+## Build 2
+
+### Prompt 1: Build 2 prompt (docs/build-2.md)
+- **What I asked:**
+- **What came back:**
+- **What was wrong (or "nothing"):**
+
+### Prompt 2:
+- **What I asked:**
+- **What came back:**
+- **What was wrong (or "nothing"):**
+
+## Build 3
+
+### Prompt 1: Build 3 prompt (docs/build-3.md)
+- **What I asked:** Add the architecture diagrams, booking state machine, Node HTTP router/server, configuration, startup script, and tests.
+- **What came back:** A layered architecture document, explicit booking transitions, static-file HTTP server, `/health` route, startup configuration, and `node:test` coverage.
+- **What was wrong (or "nothing"):** The first server draft relied on an implicit response/request property for HEAD handling and had redundant error-status logic; both were simplified. Added a regression test proving static requests cannot escape `public/`.
+
+## Build 4
+
+### Prompt 1: Build 4 prompt (docs/build-4.md)
+- **What I asked:** Add an in-memory REST API for event and ticket management, event search, booking, mock payment, and unpaid cancellation.
+- **What came back:** Async repository methods, injectable services, a mock payment gateway, thin API routes, curl examples, and real-server API tests.
+- **What was wrong (or "nothing"):** The API tests did not explicitly check that paying a cancelled booking returns `INVALID_TRANSITION`; added that regression case. No rule from the prompt was left uncertain.
+
+## Build 5
+
+### Prompt 1: SQLite and oversell reproduction
+- **What I asked:** Move the repositories and server to SQLite, add schema and seed scripts, and reproduce 50 concurrent last-seat bookings before fixing the oversell.
+- **What came back:** A persistent SQLite schema/repository, seed script, and oversell reproduction script.
+- **What was wrong (or "nothing"):** I initially framed the result as an oversell fix, but the prompt explicitly asked for reproduction before fixing; the implementation leaves the race unfixed so the demo can expose it. No rule was left uncertain.
+
+### Prompt 2: Fix concurrent overselling
+- **What I asked:** Fix overselling in the database and add a concurrent 50-request regression test.
+- **What came back:** An atomic conditional SQLite `UPDATE`, matching memory reservation behavior, and a one-seat oversell test.
+- **What was wrong (or "nothing"):** No rule was left uncertain.
+
+## Build 6
+
+### Prompt 1: Frontend on mock data
+- **What I asked:** Build accessible event browsing, event details, ticket selection, checkout countdown, and mock payment pages using a dedicated promise-based API module.
+- **What came back:** A responsive frontend and mock API with filtering, capacity-aware booking, expiring ticket holds, and retryable declined payments.
+- **What was wrong (or "nothing"):** No rule was left uncertain. The hold countdown uses a 10-minute mock duration because the prompt did not specify one.

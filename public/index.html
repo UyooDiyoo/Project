@@ -3,12 +3,66 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Event Ticketing</title>
+    <meta name="theme-color" content="#122a35">
+    <title>Find an event · Gather</title>
+    <link rel="stylesheet" href="/css/styles.css">
   </head>
   <body>
-    <main>
-      <h1>Event Ticketing</h1>
-      <p>The Build 3 server is running.</p>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Gather home">gather<span>.</span></a>
+      <nav aria-label="Main navigation">
+        <a href="/">Discover events</a>
+      </nav>
+    </header>
+    <main class="page-shell">
+      <section class="intro">
+        <p class="eyebrow">Make room for a good time</p>
+        <h1>Find your next<br><span>great experience.</span></h1>
+        <p class="intro-copy">A little inspiration is closer than you think. Explore what’s happening around you.</p>
+      </section>
+
+      <section class="search-panel" aria-labelledby="filter-heading">
+        <h2 id="filter-heading">Find an event</h2>
+        <form id="event-filters" class="filter-form">
+          <div class="field">
+            <label for="search-query">Search events</label>
+            <input id="search-query" name="q" type="search" placeholder="Try “jazz” or a venue">
+          </div>
+          <div class="field">
+            <label for="city-filter">City</label>
+            <input id="city-filter" name="city" type="text" placeholder="Any city">
+          </div>
+          <div class="field">
+            <label for="maximum-price">Maximum price (₦)</label>
+            <input id="maximum-price" name="maxPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Any price">
+          </div>
+          <div class="field">
+            <label for="sort-events">Sort by</label>
+            <select id="sort-events" name="sort">
+              <option value="date">Soonest</option>
+              <option value="price">Lowest price</option>
+              <option value="availability">Most seats</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button class="button button-primary" type="submit">Search events</button>
+            <button class="button button-quiet" type="reset">Clear filters</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="results-section" aria-labelledby="results-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Curated for you</p>
+            <h2 id="results-heading">Upcoming events</h2>
+          </div>
+          <p id="results-status" class="results-status" role="status" aria-live="polite"></p>
+        </div>
+        <div id="event-list" class="event-grid" aria-label="Upcoming events"></div>
+      </section>
     </main>
+    <footer class="site-footer"><p>Good things happen when we gather.</p></footer>
+    <script type="module" src="/js/pages/home.js"></script>
   </body>
 </html>

@@ -40,3 +40,10 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Fix overselling in the database and add a concurrent 50-request regression test.
 - **What came back:** An atomic conditional SQLite `UPDATE`, matching memory reservation behavior, and a one-seat oversell test.
 - **What was wrong (or "nothing"):** No rule was left uncertain.
+
+## Build 6
+
+### Prompt 1: Frontend on mock data
+- **What I asked:** Build accessible event browsing, event details, ticket selection, checkout countdown, and mock payment pages using a dedicated promise-based API module.
+- **What came back:** A responsive frontend and mock API with filtering, capacity-aware booking, expiring ticket holds, and retryable declined payments.
+- **What was wrong (or "nothing"):** No rule was left uncertain. The hold countdown uses a 10-minute mock duration because the prompt did not specify one.
