@@ -49,6 +49,10 @@ export function createBookingService(repository, paymentGateway) {
         throw new DomainError('INVALID_STATE', 'Tickets can only be booked for published events');
       }
 
+      const amountCents = tier.priceCents * quantity;
+      if (!Number.isSafeInteger(amountCents)) {
+        throw new DomainError('VALIDATION', 'Booking total must be a safe whole number of cents');
+      }
       const seatsLeft = tier.capacity - tier.sold;
       if (seatsLeft < quantity) {
         const message = seatsLeft === 0
@@ -58,10 +62,6 @@ export function createBookingService(repository, paymentGateway) {
       }
 
       const updatedTier = { ...tier, sold: tier.sold + quantity };
-      const amountCents = tier.priceCents * quantity;
-      if (!Number.isSafeInteger(amountCents)) {
-        throw new DomainError('VALIDATION', 'Booking total must be a safe whole number of cents');
-      }
       const booking = {
         id: newId(),
         reference: referenceCode(),

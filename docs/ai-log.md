@@ -27,4 +27,11 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 ### Prompt 1: Build 4 prompt (docs/build-4.md)
 - **What I asked:** Add an in-memory REST API for event and ticket management, event search, booking, mock payment, and unpaid cancellation.
 - **What came back:** Async repository methods, injectable services, a mock payment gateway, thin API routes, curl examples, and real-server API tests.
-- **What was wrong (or "nothing"):** No rule from the prompt was left uncertain; validation and ownership cases were covered in the API tests.
+- **What was wrong (or "nothing"):** The API tests did not explicitly check that paying a cancelled booking returns `INVALID_TRANSITION`; added that regression case. No rule from the prompt was left uncertain.
+
+## Build 5
+
+### Prompt 1: SQLite and oversell reproduction
+- **What I asked:** Move the repositories and server to SQLite, add schema and seed scripts, and reproduce 50 concurrent last-seat bookings before fixing the oversell.
+- **What came back:** A persistent SQLite schema/repository, seed script, and oversell reproduction script.
+- **What was wrong (or "nothing"):** I initially framed the result as an oversell fix, but the prompt explicitly asked for reproduction before fixing; the implementation leaves the race unfixed so the demo can expose it. No rule was left uncertain.

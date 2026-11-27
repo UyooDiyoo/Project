@@ -1,9 +1,10 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppServer } from '../src/http/app.js';
+import { createMemoryRepository } from '../src/repositories/memory.js';
 
 describe('HTTP app', () => {
-  const server = createAppServer();
+  const server = createAppServer({ repository: createMemoryRepository() });
   let baseUrl;
 
   before(async () => {

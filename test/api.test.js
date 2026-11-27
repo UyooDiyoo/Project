@@ -1,9 +1,10 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppServer } from '../src/http/app.js';
+import { createMemoryRepository } from '../src/repositories/memory.js';
 
 describe('REST API', () => {
-  const server = createAppServer();
+  const server = createAppServer({ repository: createMemoryRepository() });
   let baseUrl;
 
   before(async () => {
@@ -125,6 +126,10 @@ describe('REST API', () => {
     const cancelled = await post(`/api/bookings/${booking.reference}/cancel`, {}, 'ada');
     assert.equal(cancelled.status, 200);
     assert.equal((await cancelled.json()).status, 'cancelled');
+
+    const payCancelled = await post(`/api/bookings/${booking.reference}/pay`, {}, 'ada');
+    assert.equal(payCancelled.status, 409);
+    assert.equal((await payCancelled.json()).error.code, 'INVALID_TRANSITION');
 
     const newBooking = await post('/api/bookings', { tierId: tier.id, quantity: 1 }, 'bayo');
     assert.equal(newBooking.status, 201);

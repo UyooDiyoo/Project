@@ -5,7 +5,7 @@ import { PORT } from './config.js';
 export function startServer(port = PORT) {
   const server = createAppServer();
   server.listen(port, () => {
-    console.log(`Event ticketing server listening on port ${port}`);
+    console.log(`Event ticketing server listening on port ${port} - status: ok`);
   });
   return server;
 }
