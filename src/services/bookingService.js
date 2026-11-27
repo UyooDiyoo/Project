@@ -1,6 +1,6 @@
 import { assertTransition } from '../domain/bookingStateMachine.js';
 import { DomainError } from '../domain/errors.js';
-import { newId, referenceCode } from '../domain/ids.js';
+import { newId, newReference } from '../domain/ids.js';
 
 const MAX_TICKETS_PER_BOOKING = 10;
 
@@ -64,7 +64,7 @@ export function createBookingService(repository, paymentGateway) {
       const updatedTier = { ...tier, sold: tier.sold + quantity };
       const booking = {
         id: newId(),
-        reference: referenceCode(),
+        reference: newReference(),
         userId: attendeeId,
         tierId: tier.id,
         quantity,

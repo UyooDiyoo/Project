@@ -2,7 +2,7 @@
 // No server, no database. Just objects, Maps and rules.
 // Build 4 replaces this file with services + repositories.
 
-import { newId, referenceCode } from './ids.js';
+import { newId, newReference } from './ids.js';
 import { Queue } from './waitlistQueue.js';
 import { DomainError } from './errors.js';
 import { summarizeEvent } from './eventSearch.js';
@@ -49,13 +49,16 @@ function getEvent(store, eventId) {
 }
 
 export function createEvent(store, { title, city, venue = '', startsAt, organizerId }) {
+  if (!store?.events || !store?.tiers || !store?.bookings || !store?.bookingsByReference || !store?.waitlists) {
+    throw new DomainError('VALIDATION', 'A valid event store is required');
+  }
   const date = new Date(startsAt);
   if (Number.isNaN(date.getTime())) {
     throw new DomainError('VALIDATION', 'startsAt must be a valid date');
   }
   const event = {
     id: newId(),
-    organizerId,
+    organizerId: requireText(organizerId, 'Organizer id'),
     title: requireText(title, 'Title'),
     city: requireText(city, 'City'),
     venue: String(venue).trim(),
@@ -106,6 +109,8 @@ export function seatsLeft(tier) {
 }
 
 export function bookTickets(store, tierId, userId, quantity) {
+  requireText(tierId, 'Tier id');
+  requireText(userId, 'User id');
   const tier = getTier(store, tierId);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_TICKETS_PER_BOOKING) {
     throw new DomainError('VALIDATION', `quantity must be between 1 and ${MAX_TICKETS_PER_BOOKING}`);
@@ -121,7 +126,7 @@ export function bookTickets(store, tierId, userId, quantity) {
 
   let reference;
   do {
-    reference = referenceCode();
+    reference = newReference();
   } while (store.bookingsByReference.has(reference));
 
   const booking = {
@@ -140,10 +145,12 @@ export function bookTickets(store, tierId, userId, quantity) {
 }
 
 export function findBookingByReference(store, reference) {
+  requireText(reference, 'Reference');
   return store.bookingsByReference.get(reference);
 }
 
 export function cancelBooking(store, reference) {
+  requireText(reference, 'Reference');
   const booking = findBookingByReference(store, reference);
   if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
   if (!HOLDS_SEATS.has(booking.status)) {
@@ -155,6 +162,8 @@ export function cancelBooking(store, reference) {
 }
 
 export function joinWaitlist(store, tierId, userId, quantity) {
+  requireText(tierId, 'Tier id');
+  requireText(userId, 'User id');
   const tier = getTier(store, tierId);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_TICKETS_PER_BOOKING) {
     throw new DomainError('VALIDATION', `quantity must be between 1 and ${MAX_TICKETS_PER_BOOKING}`);
