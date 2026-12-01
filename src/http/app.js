@@ -8,6 +8,8 @@ import { charge } from '../lib/mockPaymentGateway.js';
 import { createSQLiteRepository } from '../repositories/sqlite.js';
 import { createBookingService } from '../services/bookingService.js';
 import { createEventService } from '../services/eventService.js';
+import { createAuthService } from '../services/authService.js';
+import { registerAuthRoutes } from '../routes/auth.js';
 import { registerApiRoutes } from './apiRoutes.js';
 import { Router } from './router.js';
 
@@ -115,7 +117,9 @@ export function createAppServer({
 } = {}) {
   const eventService = createEventService(repository);
   const bookingService = createBookingService(repository, paymentGateway);
-  registerApiRoutes(router, { eventService, bookingService });
+  const authService = createAuthService(repository);
+  registerAuthRoutes(router, authService);
+  registerApiRoutes(router, { eventService, bookingService, authService });
 
   if (!router.match('GET', '/health')) {
     router.get('/health', () => ({ status: 200, body: { status: 'ok' } }));
@@ -144,12 +148,15 @@ export function createAppServer({
       }
       if (error instanceof DomainError) {
         const statusByCode = {
+          EMAIL_TAKEN: 409,
           FORBIDDEN: 403,
+          INVALID_CREDENTIALS: 401,
           INVALID_STATE: 409,
           INVALID_TRANSITION: 409,
           NOT_FOUND: 404,
           PAYMENT_DECLINED: 402,
           SOLD_OUT: 409,
+          UNAUTHENTICATED: 401,
         };
         sendError(response, statusByCode[error.code] ?? 400, error.code, error.message);
         return;

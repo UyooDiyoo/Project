@@ -1,41 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBooking, getEvent, listEvents, pay } from '../public/js/api.js';
+import { createBooking, listEvents } from '../public/js/api.js';
 import { formatPrice } from '../public/js/ui.js';
 
-test('mock event API filters and returns the event and tier shapes used by the pages', async () => {
-  const events = await listEvents({ q: 'JAZZ', city: 'abuja', sort: 'price' });
-  assert.equal(events.length, 1);
-  assert.equal(events[0].id, 'abuja-jazz-night');
-  assert.equal(events[0].minPriceCents, 500000);
-  assert.equal(events[0].seatsLeft, 0);
+test('frontend API fetches the real endpoints and attaches the session bearer token', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalStorage = globalThis.localStorage;
+  const storage = new Map([
+    ['gather.session', JSON.stringify({ token: 'signed-token', user: { role: 'attendee' } })],
+  ]);
+  globalThis.localStorage = {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: (key) => storage.delete(key),
+  };
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    const body = url === '/api/events?q=jazz&sort=date'
+      ? [{ id: 'event-1' }]
+      : { id: 'booking-1' };
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
 
-  const event = await getEvent('lagos-tech-meetup');
-  assert.equal(event.title, 'Lagos Tech Meetup');
-  assert.equal(event.tiers[0].priceCents, 250000);
-});
-
-test('mock booking enforces quantity and availability and allows retry after a declined payment', async () => {
-  assert.equal(formatPrice(250000), '₦2,500');
-  await assert.rejects(
-    createBooking({ tierId: 'lagos-tech-general', quantity: 11 }),
-    { code: 'VALIDATION' },
-  );
-  await assert.rejects(
-    createBooking({ tierId: 'abuja-jazz-standard', quantity: 1 }),
-    { code: 'SOLD_OUT' },
-  );
-
-  const booking = await createBooking({ tierId: 'lagos-tech-general', quantity: 2 });
-  assert.equal(booking.status, 'pending');
-  assert.equal(booking.amountCents, 500000);
-  assert.ok(Date.parse(booking.holdExpiresAt) > Date.now());
-
-  await assert.rejects(
-    pay(booking.reference, { decline: true }),
-    { code: 'PAYMENT_DECLINED' },
-  );
-  const paidBooking = await pay(booking.reference);
-  assert.equal(paidBooking.status, 'paid');
-  assert.equal(paidBooking.reference, booking.reference);
+  try {
+    const events = await listEvents({ q: 'jazz', sort: 'date' });
+    assert.deepEqual(events, [{ id: 'event-1' }]);
+    const booking = await createBooking({ tierId: 'tier-1', quantity: 1 });
+    assert.deepEqual(booking, { id: 'booking-1' });
+    assert.equal(calls[0].options.headers.authorization, undefined);
+    assert.equal(calls[1].options.headers.authorization, 'Bearer signed-token');
+    assert.equal(calls[1].options.body, JSON.stringify({ tierId: 'tier-1', quantity: 1 }));
+    assert.equal(formatPrice(250000), '₦2,500');
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = originalStorage;
+  }
 });

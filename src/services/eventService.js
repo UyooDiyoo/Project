@@ -42,7 +42,7 @@ function parseSearchCriteria(criteria) {
 }
 
 function requireUserId(userId) {
-  return requireText(userId, 'x-user-id');
+  return requireText(userId, 'Organizer id');
 }
 
 async function getOwnedEvent(repository, eventId, userId) {
@@ -100,6 +100,27 @@ export function createEventService(repository) {
         throw new DomainError('INVALID_STATE', 'Add at least one ticket tier before publishing');
       }
       return repository.updateEvent({ ...event, status: 'published' });
+    },
+
+    async unpublishEvent(eventId, userId) {
+      const event = await getOwnedEvent(repository, eventId, userId);
+      return repository.updateEvent({ ...event, status: 'draft' });
+    },
+
+    async getPublicEvent(eventId) {
+      const event = await repository.getEvent(eventId);
+      if (!event || event.status !== 'published') {
+        throw new DomainError('NOT_FOUND', 'Event not found');
+      }
+      return { ...event, tiers: await repository.listTiersForEvent(eventId) };
+    },
+
+    async listOrganizerEvents(userId) {
+      const events = (await repository.listEvents()).filter((event) => event.organizerId === userId);
+      return Promise.all(events.map(async (event) => ({
+        ...event,
+        tiers: await repository.listTiersForEvent(event.id),
+      })));
     },
 
     async searchEvents(criteria = {}, sortBy = 'date') {

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My tickets · Gather</title>
+    <link rel="stylesheet" href="/css/styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Gather home">gather<span>.</span></a>
+      <nav aria-label="Main navigation"><a href="/">Discover events</a></nav>
+    </header>
+    <main class="page-shell dashboard-page">
+      <section class="intro">
+        <p class="eyebrow">Your bookings</p>
+        <h1>My <span>tickets.</span></h1>
+        <p class="intro-copy">Your bookings are private to your account.</p>
+      </section>
+      <p id="tickets-status" class="notice" role="status" aria-live="polite">Loading your tickets…</p>
+      <p id="tickets-error" class="error-message" role="alert" hidden></p>
+      <div id="ticket-list" class="dashboard-list"></div>
+    </main>
+    <footer class="site-footer"><p>Good things happen when we gather.</p></footer>
+    <script type="module" src="/js/pages/tickets.js"></script>
+  </body>
+</html>

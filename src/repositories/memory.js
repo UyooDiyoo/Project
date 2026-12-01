@@ -5,6 +5,23 @@ export class MemoryRepository {
   #tiers = new Map();
   #bookings = new Map();
   #bookingsByReference = new Map();
+  #users = new Map();
+
+  async createUser(user) {
+    if ([...this.#users.values()].some((existing) => existing.email === user.email)) {
+      throw new DomainError('EMAIL_TAKEN', 'An account with this email already exists');
+    }
+    this.#users.set(user.id, user);
+    return user;
+  }
+
+  async getUserByEmail(email) {
+    return [...this.#users.values()].find((user) => user.email === email);
+  }
+
+  async getUserById(id) {
+    return this.#users.get(id);
+  }
 
   async createEvent(event) {
     this.#events.set(event.id, event);
@@ -76,6 +93,10 @@ export class MemoryRepository {
 
   async getBookingByReference(reference) {
     return this.#bookingsByReference.get(reference);
+  }
+
+  async listBookingsByUser(userId) {
+    return [...this.#bookings.values()].filter((booking) => booking.userId === userId);
   }
 
   async updateBooking(booking) {

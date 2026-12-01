@@ -1,6 +1,8 @@
 import { ApiError, createBooking, getEvent, pay } from '../api.js';
 import { el, formatEventDate, formatPrice } from '../ui.js';
+import { getToken, renderSessionNav } from '../session.js';
 
+renderSessionNav();
 const pageStatus = document.querySelector('#page-status');
 const eventContent = document.querySelector('#event-content');
 const eventDetails = document.querySelector('#event-details');
@@ -95,6 +97,11 @@ function renderTiers(tiers) {
       const button = form.querySelector('button');
       button.disabled = true;
       try {
+        if (!getToken()) {
+          const next = `${window.location.pathname}${window.location.search}`;
+          window.location.assign(`/login.html?next=${encodeURIComponent(next)}`);
+          return;
+        }
         currentBooking = await createBooking({ tierId: tier.id, quantity });
         await refreshEvent();
         renderCheckout(currentBooking);
@@ -141,6 +148,10 @@ function renderCheckout(booking) {
 
 function startCountdown(booking) {
   if (countdownInterval) clearInterval(countdownInterval);
+  if (!booking.holdExpiresAt) {
+    countdown.textContent = 'Your tickets are reserved. Complete payment to confirm them.';
+    return;
+  }
 
   const update = () => {
     const remaining = Math.max(0, new Date(booking.holdExpiresAt).getTime() - Date.now());

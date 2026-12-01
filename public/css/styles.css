@@ -83,6 +83,27 @@ select {
   text-decoration: none;
 }
 
+.site-header nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.nav-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.nav-button:hover {
+  color: var(--green-dark);
+}
+
 .site-header nav a:hover,
 .back-link:hover,
 .text-link:hover {
@@ -525,12 +546,90 @@ h3 {
   margin: 0;
 }
 
+.dashboard-page {
+  padding-bottom: 76px;
+}
+
+.dashboard-section {
+  margin-bottom: 22px;
+  padding: 26px;
+  border: 1px solid rgb(23 47 57 / 7%);
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: 0 8px 26px rgb(23 47 57 / 4%);
+}
+
+.dashboard-section h2 {
+  margin-bottom: 18px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.55rem;
+  font-weight: 500;
+}
+
+.auth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.stack {
+  display: grid;
+  gap: 17px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+}
+
+.dashboard-list {
+  display: grid;
+  gap: 16px;
+}
+
+.booking-card h2,
+.organizer-event h2 {
+  margin-bottom: 10px;
+}
+
+.booking-card p,
+.organizer-event p {
+  color: var(--muted);
+}
+
+.tier-create-form {
+  margin: 16px 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.tier-create-form .button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.tier-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 16px;
+}
+
+.tier-summary p {
+  margin: 0;
+}
+
 @media (max-width: 760px) {
   .filter-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .event-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-grid {
     grid-template-columns: 1fr;
   }
 
@@ -564,6 +663,14 @@ h3 {
 
   .filter-form {
     grid-template-columns: 1fr;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .site-header nav {
+    gap: 10px;
   }
 
   .filter-actions,

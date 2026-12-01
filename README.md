@@ -106,6 +106,21 @@ npm run benchmark
 
 It looks up 500 bookings among 100,000, once with `Array.find` and once with `Map.get`. The exact times depend on your computer, but the Map should be hundreds of times faster. Open `scripts/benchmark-lookup.js`, double `BOOKINGS`, and run it again. Which number grows, and which stays flat?
 
+### Run the API (Build 7)
+
+The API requires a signing secret for authentication. Set `JWT_SECRET` in the
+environment before starting the server; use a long, random value and never
+commit it. For example, in PowerShell:
+
+```powershell
+$env:JWT_SECRET = (node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))")
+npm start
+```
+
+The site is served at `http://localhost:3000`. Sign up or log in at
+`/login.html`; passwords are stored as scrypt hashes and are never included in
+API responses.
+
 ### 5. Read the code
 
 Read in this order:

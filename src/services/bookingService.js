@@ -6,7 +6,7 @@ const MAX_TICKETS_PER_BOOKING = 10;
 
 function requireUserId(userId) {
   if (typeof userId !== 'string' || userId.trim() === '') {
-    throw new DomainError('VALIDATION', 'x-user-id is required');
+    throw new DomainError('VALIDATION', 'User id is required');
   }
   return userId.trim();
 }
@@ -26,14 +26,36 @@ function requireQuantity(quantity) {
 }
 
 export function createBookingService(repository, paymentGateway) {
-  async function getOwnedBooking(reference, userId) {
+  async function getOwnedBooking(reference, userId, hideOtherOwners = false) {
     const booking = await repository.getBookingByReference(reference);
     if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
-    if (booking.userId !== userId) throw new DomainError('FORBIDDEN', 'You cannot access this booking');
+    if (booking.userId !== userId) {
+      if (hideOtherOwners) throw new DomainError('NOT_FOUND', 'Booking not found');
+      throw new DomainError('FORBIDDEN', 'You cannot access this booking');
+    }
     return booking;
   }
 
   return {
+    async getBooking(reference, userId) {
+      return getOwnedBooking(reference, requireUserId(userId), true);
+    },
+
+    async listBookings(userId) {
+      const attendeeId = requireUserId(userId);
+      const bookings = await repository.listBookingsByUser(attendeeId);
+      return Promise.all(bookings.map(async (booking) => {
+        const tier = await repository.getTier(booking.tierId);
+        const event = tier ? await repository.getEvent(tier.eventId) : undefined;
+        return {
+          ...booking,
+          tierName: tier?.name ?? '',
+          eventTitle: event?.title ?? '',
+          eventStartsAt: event?.startsAt ?? '',
+        };
+      }));
+    },
+
     async createBooking(input, userId) {
       const body = requireRecord(input);
       const attendeeId = requireUserId(userId);
@@ -85,7 +107,7 @@ export function createBookingService(repository, paymentGateway) {
 
     async cancelBooking(reference, userId) {
       const attendeeId = requireUserId(userId);
-      const booking = await getOwnedBooking(reference, attendeeId);
+      const booking = await getOwnedBooking(reference, attendeeId, true);
       if (booking.status !== 'pending') {
         throw new DomainError('INVALID_STATE', 'Only unpaid bookings can be cancelled');
       }

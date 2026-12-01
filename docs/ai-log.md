@@ -47,3 +47,10 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Build accessible event browsing, event details, ticket selection, checkout countdown, and mock payment pages using a dedicated promise-based API module.
 - **What came back:** A responsive frontend and mock API with filtering, capacity-aware booking, expiring ticket holds, and retryable declined payments.
 - **What was wrong (or "nothing"):** No rule was left uncertain. The hold countdown uses a 10-minute mock duration because the prompt did not specify one.
+
+## Build 7
+
+### Prompt 1: Login, roles and connected app
+- **What I asked:** Add scrypt password hashing, expiring HS256 bearer tokens, server-side role and ownership guards, auth routes, connected frontend pages, and focused tests.
+- **What came back:** Signup/login, authenticated API routes, private booking and organizer pages, SQLite password-hash persistence, and tests for authentication and ownership.
+- **What was wrong (or "nothing"):** The first auth test expected invalid-credential responses to use HTTP 400; corrected it to HTTP 401. The prompt requires another attendee's booking to return `NOT_FOUND`, while the older Build 7 story said `FORBIDDEN`; followed the prompt and updated that story. No prompt rule remains uncertain.

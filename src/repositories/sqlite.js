@@ -40,6 +40,17 @@ function bookingFromRow(row) {
   };
 }
 
+function userFromRow(row) {
+  if (!row) return undefined;
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    passwordHash: row.password_hash,
+  };
+}
+
 export class SQLiteRepository {
   constructor(databasePath) {
     this.database = openDatabase(databasePath);
@@ -55,6 +66,33 @@ export class SQLiteRepository {
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `).run(event.id, event.organizerId, event.title, event.city, event.venue, event.startsAt, event.status);
     return event;
+  }
+
+  async createUser(user) {
+    try {
+      this.database.prepare(`
+        INSERT INTO users (id, name, email, role, password_hash)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(user.id, user.name, user.email, user.role, user.passwordHash);
+    } catch (error) {
+      if (await this.getUserByEmail(user.email)) {
+        throw new DomainError('EMAIL_TAKEN', 'An account with this email already exists');
+      }
+      throw error;
+    }
+    return user;
+  }
+
+  async getUserByEmail(email) {
+    return userFromRow(this.database.prepare(`
+      SELECT id, name, email, role, password_hash FROM users WHERE email = ?
+    `).get(email));
+  }
+
+  async getUserById(id) {
+    return userFromRow(this.database.prepare(`
+      SELECT id, name, email, role, password_hash FROM users WHERE id = ?
+    `).get(id));
   }
 
   async getEvent(id) {
@@ -182,6 +220,13 @@ export class SQLiteRepository {
       FROM bookings WHERE reference = ?
     `).get(reference);
     return bookingFromRow(row);
+  }
+
+  async listBookingsByUser(userId) {
+    return this.database.prepare(`
+      SELECT id, reference, user_id, tier_id, quantity, amount_cents, status, created_at
+      FROM bookings WHERE user_id = ? ORDER BY created_at DESC
+    `).all(userId).map(bookingFromRow);
   }
 
   async updateBooking(booking) {

@@ -1,6 +1,8 @@
 import { listEvents } from '../api.js';
 import { el, formatEventDate, formatPrice } from '../ui.js';
+import { renderSessionNav } from '../session.js';
 
+renderSessionNav();
 const filterForm = document.querySelector('#event-filters');
 const eventList = document.querySelector('#event-list');
 const resultsStatus = document.querySelector('#results-status');
