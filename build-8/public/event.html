@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#122a35">
+    <title>Event details · Gather</title>
+    <link rel="stylesheet" href="/css/styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Gather home">gather<span>.</span></a>
+      <nav aria-label="Main navigation">
+        <a href="/">Discover events</a>
+      </nav>
+    </header>
+    <main class="page-shell event-page">
+      <a class="back-link" href="/">← All events</a>
+      <p id="page-status" class="notice" role="status" aria-live="polite">Loading event…</p>
+      <div id="event-content" hidden>
+        <section id="event-details" class="event-hero"></section>
+        <section class="ticket-section" aria-labelledby="tickets-heading">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Make it yours</p>
+              <h2 id="tickets-heading">Choose your tickets</h2>
+            </div>
+          </div>
+          <div id="tier-list" class="tier-list"></div>
+        </section>
+        <section id="checkout" class="checkout-panel" aria-labelledby="checkout-heading" hidden>
+          <p class="eyebrow">You’re almost there</p>
+          <h2 id="checkout-heading">Checkout</h2>
+          <div id="checkout-summary"></div>
+          <p id="countdown" class="countdown" role="timer" aria-live="off"></p>
+          <form id="payment-form" class="payment-form">
+            <div class="field">
+              <label for="mock-card">Mock card outcome</label>
+              <select id="mock-card" name="cardOutcome">
+                <option value="approved">Approved card</option>
+                <option value="declined">Declined card (test retry)</option>
+              </select>
+              <span class="field-hint">No real card details or money are used.</span>
+            </div>
+            <button id="pay-button" class="button button-primary" type="submit">Pay with mock card</button>
+          </form>
+          <p id="payment-status" class="notice" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+      <p id="event-error" class="error-message" role="alert" hidden></p>
+    </main>
+    <footer class="site-footer"><p>Good things happen when we gather.</p></footer>
+    <script type="module" src="/js/pages/event.js"></script>
+  </body>
+</html>

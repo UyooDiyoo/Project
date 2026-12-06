@@ -1,6 +1,7 @@
-import { cancelBooking, listMyBookings } from '../api.js';
+import { cancelBooking, listMyBookings, previewCancellation } from '../api.js';
 import { el, formatEventDate, formatPrice } from '../ui.js';
 import { getToken, renderSessionNav } from '../session.js';
+import { renderQRCode } from '../qr.js';
 
 renderSessionNav();
 const status = document.querySelector('#tickets-status');
@@ -21,7 +22,12 @@ function bookingCard(booking) {
     el('p', { textContent: `Reference: ${booking.reference} · Status: ${booking.status}` }),
   ];
   const card = el('article', { className: 'dashboard-section booking-card' }, details);
-  if (booking.status === 'pending') {
+  if (booking.status === 'paid' && booking.ticketToken) {
+    const qrTarget = el('div', { className: 'ticket-qr', 'aria-label': 'Ticket QR code' });
+    card.append(qrTarget);
+    renderQRCode(qrTarget, booking.ticketToken);
+  }
+  if (booking.status === 'pending' || booking.status === 'paid') {
     const cancelButton = el('button', {
       className: 'button button-quiet',
       type: 'button',
@@ -30,6 +36,14 @@ function bookingCard(booking) {
     cancelButton.addEventListener('click', async () => {
       cancelButton.disabled = true;
       try {
+        const preview = await previewCancellation(booking.reference);
+        const refundText = preview.refundCents > 0
+          ? `You will receive ${formatPrice(preview.refundCents)}.`
+          : 'You will receive no refund.';
+        if (!window.confirm(`Cancel this booking? ${refundText}`)) {
+          cancelButton.disabled = false;
+          return;
+        }
         await cancelBooking(booking.reference);
         await loadBookings();
       } catch (requestError) {

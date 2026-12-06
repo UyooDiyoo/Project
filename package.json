@@ -10,5 +10,8 @@
     "seed": "node scripts/seed.js",
     "oversell": "node scripts/oversell-demo.js",
     "test": "node --test"
+  },
+  "dependencies": {
+    "react-router-dom": "^7.18.7"
   }
 }

@@ -1,4 +1,4 @@
-import { ApiError, createBooking, getEvent, pay } from '../api.js';
+import { ApiError, acceptWaitlistOffer, createBooking, getEvent, getWaitlistOffer, joinWaitlist, pay } from '../api.js';
 import { el, formatEventDate, formatPrice } from '../ui.js';
 import { getToken, renderSessionNav } from '../session.js';
 
@@ -79,14 +79,30 @@ function renderTiers(tiers) {
       el('button', {
         className: 'button button-primary',
         type: 'submit',
-        disabled: soldOut,
-        textContent: soldOut ? 'Sold out' : 'Reserve tickets',
+        textContent: soldOut ? 'Join waitlist' : 'Reserve tickets',
       }),
     ]);
 
     form.addEventListener('submit', async (submitEvent) => {
       submitEvent.preventDefault();
       clearError();
+      if (soldOut) {
+        const button = form.querySelector('button');
+        button.disabled = true;
+        try {
+          if (!getToken()) {
+            window.location.assign(`/login.html?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+            return;
+          }
+          await joinWaitlist(tier.id, 1);
+          showError('You joined the waitlist.');
+          button.textContent = 'Joined waitlist';
+        } catch (error) {
+          showError(error.message || 'You could not join the waitlist.');
+          button.disabled = false;
+        }
+        return;
+      }
       const quantity = Number(quantityInput.value);
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > Math.min(10, seatsLeft)) {
         showError(`Choose between 1 and ${Math.min(10, seatsLeft)} tickets.`);
@@ -112,6 +128,7 @@ function renderTiers(tiers) {
       }
     });
 
+    const offerPanel = el('div', { className: 'waitlist-offer', hidden: true });
     tierList.append(el('article', { className: 'tier-card' }, [
       el('div', { className: 'tier-information' }, [
         el('div', { className: 'tier-heading' }, [
@@ -122,7 +139,39 @@ function renderTiers(tiers) {
         el('p', { className: 'field-hint', textContent: 'Price per ticket' }),
       ]),
       form,
+      offerPanel,
     ]));
+    if (soldOut && getToken()) {
+      getWaitlistOffer(tier.id).then((offer) => {
+        if (!offer) return;
+        const countdownText = el('p', { className: 'countdown' });
+        const acceptButton = el('button', {
+          className: 'button button-primary',
+          type: 'button',
+          textContent: 'Accept offer',
+        });
+        acceptButton.addEventListener('click', async () => {
+          try {
+            await acceptWaitlistOffer(tier.id);
+            countdownText.textContent = 'Offer accepted.';
+            acceptButton.disabled = true;
+          } catch (error) {
+            showError(error.message || 'The offer could not be accepted.');
+          }
+        });
+        offerPanel.append(countdownText, acceptButton);
+        offerPanel.hidden = false;
+        const updateOfferCountdown = () => {
+          const remaining = Math.max(0, new Date(offer.expiresAt).getTime() - Date.now());
+          countdownText.textContent = remaining > 0
+            ? `Seat offer expires in ${Math.ceil(remaining / 1000)} seconds`
+            : 'Offer expired';
+          if (remaining === 0) acceptButton.disabled = true;
+        };
+        updateOfferCountdown();
+        setInterval(updateOfferCountdown, 1000);
+      }).catch(() => {});
+    }
   }
 }
 

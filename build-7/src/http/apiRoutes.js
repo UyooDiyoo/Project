@@ -1,6 +1,6 @@
 import { requireRole, requireUser } from './guards.js';
 
-export function registerApiRoutes(router, { eventService, bookingService, authService }) {
+export function registerApiRoutes(router, { eventService, bookingService, authService, waitlistService }) {
   router.get('/api/events/mine', async ({ request }) => {
     const user = requireRole(await requireUser(request, authService), 'organizer');
     return { body: await eventService.listOrganizerEvents(user.id) };
@@ -51,6 +51,29 @@ export function registerApiRoutes(router, { eventService, bookingService, authSe
   router.post('/api/bookings/:reference/cancel', async ({ request, params }) => {
     const user = requireRole(await requireUser(request, authService), 'attendee');
     return { body: await bookingService.cancelBooking(params.reference, user.id) };
+  });
+  router.get('/api/bookings/:reference/cancel-preview', async ({ request, params }) => {
+    const user = requireRole(await requireUser(request, authService), 'attendee');
+    return { body: await bookingService.getCancellationPreview(params.reference, user.id) };
+  });
+  router.post('/api/waitlist', async ({ request, body }) => {
+    const user = requireRole(await requireUser(request, authService), 'attendee');
+    return {
+      status: 201,
+      body: await waitlistService.join(body?.tierId, user.id, body?.quantity ?? 1),
+    };
+  });
+  router.post('/api/waitlist/:tierId/accept', async ({ request, params }) => {
+    const user = requireRole(await requireUser(request, authService), 'attendee');
+    return { body: await waitlistService.accept(params.tierId, user.id) };
+  });
+  router.post('/api/waitlist/offers/:tierId/accept', async ({ request, params }) => {
+    const user = requireRole(await requireUser(request, authService), 'attendee');
+    return { body: await waitlistService.accept(params.tierId, user.id) };
+  });
+  router.get('/api/waitlist/:tierId/offer', async ({ request, params }) => {
+    await requireUser(request, authService);
+    return { body: await waitlistService.getOffer(params.tierId) ?? null };
   });
   return router;
 }

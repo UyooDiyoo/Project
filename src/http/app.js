@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
-import { charge } from '../lib/mockPaymentGateway.js';
+import { charge, refund } from '../lib/mockPaymentGateway.js';
 import { createSQLiteRepository } from '../repositories/sqlite.js';
 import { createBookingService } from '../services/bookingService.js';
 import { createEventService } from '../services/eventService.js';
@@ -12,6 +12,12 @@ import { createAuthService } from '../services/authService.js';
 import { registerAuthRoutes } from '../routes/auth.js';
 import { registerApiRoutes } from './apiRoutes.js';
 import { Router } from './router.js';
+import { createClock } from '../lib/clock.js';
+import { createWaitlistService } from '../services/waitlistService.js';
+import { createSeatService } from '../services/seatService.js';
+import { createCheckinService } from '../services/checkinService.js';
+import { createRateLimiter } from '../lib/rateLimit.js';
+import { applySecurityHeaders } from './securityHeaders.js';
 
 const DEFAULT_PUBLIC_DIRECTORY = fileURLToPath(new URL('../../public/', import.meta.url));
 const CONTENT_TYPES = {
@@ -29,12 +35,14 @@ const CONTENT_TYPES = {
 };
 
 function sendJson(response, status, body) {
+  applySecurityHeaders(response);
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
   response.end(JSON.stringify(body));
 }
 
-function sendError(response, status, code, message) {
-  sendJson(response, status, { error: { code, message } });
+function sendError(response, status, code, message, details) {
+  const error = details && Object.keys(details).length ? { code, message, details } : { code, message };
+  sendJson(response, status, { error });
 }
 
 async function readJsonBody(request) {
@@ -86,6 +94,7 @@ async function servePublicFile(response, pathname, publicDirectory, method) {
       sendError(response, 404, 'NOT_FOUND', 'File not found');
       return;
     }
+    applySecurityHeaders(response);
     response.writeHead(200, {
       'content-length': fileStats.size,
       'content-type': CONTENT_TYPES[extname(realFile).toLowerCase()] ?? 'application/octet-stream',
@@ -113,25 +122,60 @@ export function createAppServer({
   router = new Router(),
   publicDirectory = DEFAULT_PUBLIC_DIRECTORY,
   repository = createSQLiteRepository(),
-  paymentGateway = { charge },
+  paymentGateway = { charge, refund },
+  clock = createClock(),
+  holdTimeMs,
+  offerTimeMs,
 } = {}) {
   const eventService = createEventService(repository);
-  const bookingService = createBookingService(repository, paymentGateway);
+  const waitlistService = createWaitlistService(repository, { clock, offerTimeMs });
+  const seatService = createSeatService(repository, waitlistService);
+  const bookingService = createBookingService(repository, paymentGateway, {
+    clock,
+    holdTimeMs,
+    seatService,
+  });
   const authService = createAuthService(repository);
+  const checkinService = createCheckinService(repository, { clock });
+  const loginLimiter = createRateLimiter({ limit: 5, windowMs: 60 * 1000 });
+  const checkinLimiter = createRateLimiter({ limit: 20, windowMs: 60 * 1000 });
   registerAuthRoutes(router, authService);
-  registerApiRoutes(router, { eventService, bookingService, authService });
+  registerApiRoutes(router, {
+    eventService,
+    bookingService,
+    authService,
+    waitlistService,
+    checkinService,
+  });
 
   if (!router.match('GET', '/health')) {
     router.get('/health', () => ({ status: 200, body: { status: 'ok' } }));
   }
 
-  return createServer(async (request, response) => {
+  const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://localhost');
       const route = router.match(request.method ?? 'GET', url.pathname);
       const body = await readJsonBody(request);
 
       if (route) {
+        const ip = request.headers['x-forwarded-for']?.split(',')[0].trim()
+          ?? request.socket?.remoteAddress
+          ?? 'unknown';
+        if (url.pathname === '/api/auth/login' &&
+            !loginLimiter.consume(ip, 'login')) {
+          sendJson(response, 429, {
+            error: { code: 'RATE_LIMITED', message: 'Too many login attempts' },
+          });
+          return;
+        }
+        if (url.pathname === '/api/checkin' &&
+            !checkinLimiter.consume(ip, 'checkin')) {
+          sendJson(response, 429, {
+            error: { code: 'RATE_LIMITED', message: 'Too many check-in attempts' },
+          });
+          return;
+        }
         const result = await route.handler({ request, params: route.params, body });
         sendJson(response, result?.status ?? 200, result?.body ?? result ?? null);
       } else if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
@@ -150,6 +194,14 @@ export function createAppServer({
         const statusByCode = {
           EMAIL_TAKEN: 409,
           FORBIDDEN: 403,
+          BOOKING_EXPIRED: 409,
+          EVENT_STARTED: 409,
+          OFFER_EXPIRED: 410,
+          NOT_SOLD_OUT: 409,
+          ALREADY_ON_WAITLIST: 409,
+          INVALID: 400,
+          DUPLICATE_SCAN: 409,
+          WRONG_EVENT: 409,
           INVALID_CREDENTIALS: 401,
           INVALID_STATE: 409,
           INVALID_TRANSITION: 409,
@@ -158,10 +210,15 @@ export function createAppServer({
           SOLD_OUT: 409,
           UNAUTHENTICATED: 401,
         };
-        sendError(response, statusByCode[error.code] ?? 400, error.code, error.message);
+        sendError(response, statusByCode[error.code] ?? 400, error.code, error.message, error.details);
         return;
       }
       sendError(response, 500, 'INTERNAL_ERROR', 'An unexpected error occurred');
     }
   });
+  server.maintenanceRepository = repository;
+  server.maintenanceSeatService = seatService;
+  server.maintenanceClock = clock;
+  server.maintenanceHoldTimeMs = holdTimeMs;
+  return server;
 }

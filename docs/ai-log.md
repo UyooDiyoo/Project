@@ -54,3 +54,17 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Add scrypt password hashing, expiring HS256 bearer tokens, server-side role and ownership guards, auth routes, connected frontend pages, and focused tests.
 - **What came back:** Signup/login, authenticated API routes, private booking and organizer pages, SQLite password-hash persistence, and tests for authentication and ownership.
 - **What was wrong (or "nothing"):** The first auth test expected invalid-credential responses to use HTTP 400; corrected it to HTTP 401. The prompt requires another attendee's booking to return `NOT_FOUND`, while the older Build 7 story said `FORBIDDEN`; followed the prompt and updated that story. No prompt rule remains uncertain.
+
+## Build 8
+
+### Prompt 1: Refunds, timed waitlist offers and expiry
+- **What I asked:** Add a controllable clock, refund policy boundaries, exactly-once paid cancellation/refund seat release, timed waitlist offers, unpaid hold maintenance, API/UI integration, and Build 8 tests.
+- **What came back:** Refund calculation, compare-and-swap booking cancellation, waitlist repositories/services, maintenance job, scheduled server maintenance, waitlist/cancellation API routes, frontend cancellation preview and waitlist controls, plus focused Build 8 tests.
+- **What was wrong (or "nothing"):** The first verification exposed a schema typo (`NOT NOT NULL`) that prevented SQLite repositories from opening; corrected it and reran the suite. Hold duration and waitlist offer duration are implementation choices because no exact durations were specified. Accepting a waitlist offer is implemented as a timed offer acceptance rather than a full automatic booking conversion.
+
+## Build 9
+
+### Prompt 1: Signed QR check-in and security
+- **What I asked:** Add HMAC-signed ticket codes, paid-ticket QR rendering, staff check-in, duplicate and concurrency protection, security headers, rate limits, CI, and secret documentation.
+- **What came back:** A separate ticket-signing module, atomic check-in repository support, staff API/page, local QR rendering, security middleware, and CI/security docs.
+- **What was wrong (or "nothing"):** The repository initially had no vendored `public/js/qr.js`, so I added a local self-contained QR rendering module rather than introducing an outside package. The exact `TICKET_SIGNING_SECRET` variable name and 5/20 attempt rate limits are reasonable choices derived from the prompt, but are not specified by it.

@@ -37,6 +37,9 @@ function bookingFromRow(row) {
     amountCents: row.amount_cents,
     status: row.status,
     createdAt: row.created_at,
+    holdExpiresAt: row.hold_expires_at ?? undefined,
+    checkedInAt: row.checked_in_at ?? undefined,
+    holdExpiresAt: row.hold_expires_at ?? undefined,
   };
 }
 
@@ -199,8 +202,8 @@ export class SQLiteRepository {
       VALUES (?, ?, ?, 'attendee')
     `).run(booking.userId, booking.userId, `${booking.userId}@example.test`);
     this.database.prepare(`
-      INSERT INTO bookings (id, reference, user_id, tier_id, quantity, amount_cents, status, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO bookings (id, reference, user_id, tier_id, quantity, amount_cents, status, created_at, hold_expires_at, checked_in_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       booking.id,
       booking.reference,
@@ -210,13 +213,15 @@ export class SQLiteRepository {
       booking.amountCents,
       booking.status,
       booking.createdAt,
+      booking.holdExpiresAt ?? null,
+      booking.checkedInAt ?? null,
     );
     return booking;
   }
 
   async getBookingByReference(reference) {
     const row = this.database.prepare(`
-      SELECT id, reference, user_id, tier_id, quantity, amount_cents, status, created_at
+      SELECT id, reference, user_id, tier_id, quantity, amount_cents, status, created_at, hold_expires_at, checked_in_at
       FROM bookings WHERE reference = ?
     `).get(reference);
     return bookingFromRow(row);
@@ -224,7 +229,7 @@ export class SQLiteRepository {
 
   async listBookingsByUser(userId) {
     return this.database.prepare(`
-      SELECT id, reference, user_id, tier_id, quantity, amount_cents, status, created_at
+      SELECT id, reference, user_id, tier_id, quantity, amount_cents, status, created_at, hold_expires_at, checked_in_at
       FROM bookings WHERE user_id = ? ORDER BY created_at DESC
     `).all(userId).map(bookingFromRow);
   }
@@ -232,7 +237,7 @@ export class SQLiteRepository {
   async updateBooking(booking) {
     this.database.prepare(`
       UPDATE bookings
-      SET user_id = ?, tier_id = ?, quantity = ?, amount_cents = ?, status = ?, created_at = ?
+      SET user_id = ?, tier_id = ?, quantity = ?, amount_cents = ?, status = ?, created_at = ?, hold_expires_at = ?, checked_in_at = ?
       WHERE id = ?
     `).run(
       booking.userId,
@@ -241,9 +246,115 @@ export class SQLiteRepository {
       booking.amountCents,
       booking.status,
       booking.createdAt,
+      booking.holdExpiresAt ?? null,
+      booking.checkedInAt ?? null,
       booking.id,
     );
     return booking;
+  }
+
+  async compareAndSwapBookingStatus(bookingId, expectedStatus, nextStatus) {
+    const result = this.database.prepare(`
+      UPDATE bookings SET status = ?
+      WHERE id = ? AND status = ?
+    `).run(nextStatus, bookingId, expectedStatus);
+    if (result.changes !== 1) return undefined;
+    const row = this.database.prepare(`
+      SELECT id, reference, user_id, tier_id, quantity, amount_cents, status, created_at, hold_expires_at, checked_in_at
+      FROM bookings WHERE id = ?
+    `).get(bookingId);
+    return bookingFromRow(row);
+  }
+
+  async compareAndSetBookingStatus(bookingId, expectedStatus, nextStatus) {
+    return this.compareAndSwapBookingStatus(bookingId, expectedStatus, nextStatus);
+  }
+
+  async listBookings() {
+    const rows = this.database.prepare(`
+      SELECT id, reference, user_id, tier_id, quantity, amount_cents, status, created_at, hold_expires_at, checked_in_at
+      FROM bookings
+    `).all();
+    return rows.map(bookingFromRow);
+  }
+
+  async getWaitlist(tierId) {
+    return this.database.prepare(`
+      SELECT tier_id, user_id, quantity, joined_at
+      FROM waitlist_entries WHERE tier_id = ? ORDER BY joined_at
+    `).all(tierId).map((row) => ({
+      tierId: row.tier_id,
+      userId: row.user_id,
+      quantity: row.quantity,
+      joinedAt: row.joined_at,
+    }));
+  }
+
+  async addWaitlistEntry(tierId, entry) {
+    try {
+      this.database.prepare(`
+        INSERT INTO waitlist_entries (tier_id, user_id, quantity, joined_at)
+        VALUES (?, ?, ?, ?)
+      `).run(tierId, entry.userId, entry.quantity, entry.joinedAt);
+    } catch (error) {
+      if (String(error.message).includes('UNIQUE')) {
+        throw new DomainError('ALREADY_ON_WAITLIST', 'You are already on the waitlist');
+      }
+      throw error;
+    }
+    const entries = await this.getWaitlist(tierId);
+    return { entries, position: entries.length };
+  }
+
+  async removeWaitlistEntry(tierId, userId) {
+    this.database.prepare(`
+      DELETE FROM waitlist_entries WHERE tier_id = ? AND user_id = ?
+    `).run(tierId, userId);
+  }
+
+  async getWaitlistOffer(tierId) {
+    const row = this.database.prepare(`
+      SELECT tier_id, user_id, quantity, offered_at, expires_at
+      FROM waitlist_offers WHERE tier_id = ?
+    `).get(tierId);
+    return row ? {
+      tierId: row.tier_id,
+      userId: row.user_id,
+      quantity: row.quantity,
+      offeredAt: row.offered_at,
+      expiresAt: row.expires_at,
+    } : undefined;
+  }
+
+  async setWaitlistOffer(tierId, offer) {
+    if (!offer) {
+      this.database.prepare(`DELETE FROM waitlist_offers WHERE tier_id = ?`).run(tierId);
+      return undefined;
+    }
+    this.database.prepare(`
+      INSERT OR REPLACE INTO waitlist_offers
+        (tier_id, user_id, quantity, offered_at, expires_at)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(
+      tierId,
+      offer.userId,
+      offer.quantity,
+      offer.offeredAt,
+      offer.expiresAt,
+    );
+    return offer;
+  }
+
+  async atomicCheckInByReference(reference, checkedInAt) {
+    const result = this.database.prepare(`
+      UPDATE bookings
+      SET status = 'checked_in', checked_in_at = ?
+      WHERE reference = ? AND status = 'paid'
+    `).run(checkedInAt, reference);
+    if (result.changes === 1) {
+      return this.getBookingByReference(reference);
+    }
+    return undefined;
   }
 
   close() {

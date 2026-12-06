@@ -6,6 +6,8 @@ export class MemoryRepository {
   #bookings = new Map();
   #bookingsByReference = new Map();
   #users = new Map();
+  #waitlists = new Map();
+  #waitlistOffers = new Map();
 
   async createUser(user) {
     if ([...this.#users.values()].some((existing) => existing.email === user.email)) {
@@ -103,6 +105,53 @@ export class MemoryRepository {
     this.#bookings.set(booking.id, booking);
     this.#bookingsByReference.set(booking.reference, booking);
     return booking;
+  }
+
+  async compareAndSwapBookingStatus(bookingId, expectedStatus, nextStatus) {
+    const booking = this.#bookings.get(bookingId);
+    if (!booking || booking.status !== expectedStatus) return undefined;
+    const updated = { ...booking, status: nextStatus };
+    this.#bookings.set(bookingId, updated);
+    this.#bookingsByReference.set(updated.reference, updated);
+    return updated;
+  }
+
+  async compareAndSetBookingStatus(bookingId, expectedStatus, nextStatus) {
+    return this.compareAndSwapBookingStatus(bookingId, expectedStatus, nextStatus);
+  }
+
+  async listBookings() {
+    return [...this.#bookings.values()];
+  }
+
+  async getWaitlist(tierId) {
+    return [...(this.#waitlists.get(tierId) ?? [])];
+  }
+
+  async addWaitlistEntry(tierId, entry) {
+    const entries = this.#waitlists.get(tierId) ?? [];
+    if (entries.some((item) => item.userId === entry.userId)) {
+      throw new DomainError('ALREADY_ON_WAITLIST', 'You are already on the waitlist');
+    }
+    entries.push(entry);
+    this.#waitlists.set(tierId, entries);
+    return { entries: [...entries], position: entries.length };
+  }
+
+  async removeWaitlistEntry(tierId, userId) {
+    const entries = this.#waitlists.get(tierId) ?? [];
+    const remaining = entries.filter((entry) => entry.userId !== userId);
+    this.#waitlists.set(tierId, remaining);
+  }
+
+  async getWaitlistOffer(tierId) {
+    return this.#waitlistOffers.get(tierId);
+  }
+
+  async setWaitlistOffer(tierId, offer) {
+    if (offer) this.#waitlistOffers.set(tierId, offer);
+    else this.#waitlistOffers.delete(tierId);
+    return offer;
   }
 }
 

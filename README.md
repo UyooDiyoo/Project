@@ -117,6 +117,12 @@ $env:JWT_SECRET = (node -e "console.log(require('node:crypto').randomBytes(32).t
 npm start
 ```
 
+Build 9 also requires a separate ticket-signing secret:
+
+```powershell
+$env:TICKET_SIGNING_SECRET = (node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))")
+```
+
 The site is served at `http://localhost:3000`. Sign up or log in at
 `/login.html`; passwords are stored as scrypt hashes and are never included in
 API responses.

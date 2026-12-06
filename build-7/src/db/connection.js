@@ -18,6 +18,40 @@ export function openDatabase(databasePath = DEFAULT_DATABASE_PATH) {
   if (!userColumns.some((column) => column.name === 'password_hash')) {
     database.exec('ALTER TABLE users ADD COLUMN password_hash TEXT');
   }
+  const bookingColumns = database.prepare('PRAGMA table_info(bookings)').all();
+  if (!bookingColumns.some((column) => column.name === 'hold_expires_at')) {
+    database.exec('ALTER TABLE bookings ADD COLUMN hold_expires_at TEXT');
+  }
+  const bookingsSql = database.prepare(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'bookings'",
+  ).get()?.sql ?? '';
+  if (!bookingsSql.includes('checked_in')) {
+    database.exec(`
+      PRAGMA foreign_keys = OFF;
+      BEGIN;
+      CREATE TABLE bookings_build8 (
+        id TEXT PRIMARY KEY,
+        reference TEXT NOT NULL UNIQUE,
+        user_id TEXT NOT NULL,
+        tier_id TEXT NOT NULL,
+        quantity INTEGER NOT NULL CHECK (quantity >= 1),
+        amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+        status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'cancelled', 'refunded', 'checked_in')),
+        created_at TEXT NOT NULL,
+        hold_expires_at TEXT,
+        FOREIGN KEY (user_id) REFERENCES users(id),
+        FOREIGN KEY (tier_id) REFERENCES ticket_tiers(id)
+      );
+      INSERT INTO bookings_build8
+        (id, reference, user_id, tier_id, quantity, amount_cents, status, created_at, hold_expires_at)
+      SELECT id, reference, user_id, tier_id, quantity, amount_cents, status, created_at, hold_expires_at
+      FROM bookings;
+      DROP TABLE bookings;
+      ALTER TABLE bookings_build8 RENAME TO bookings;
+      COMMIT;
+      PRAGMA foreign_keys = ON;
+    `);
+  }
   return database;
 }
 
